@@ -5,14 +5,16 @@ Author: Muhammad Abduljeleel Shinaola
 The accompanying CSV contains synthetic demonstration data, not real farm
 survey observations.
 
-Run from this directory:
-    python analyse_farms.py
+Run from this directory or any other directory:
+    python path/to/analyse_farms.py
 """
+from pathlib import Path
+
 import pandas as pd
 
-DATA_FILE = "sample_farm_data.csv"
+DATA_FILE = Path(__file__).with_name("sample_farm_data.csv")
 
-required_columns = {
+REQUIRED_COLUMNS = {
     "farm_id",
     "crop",
     "area_hectares",
@@ -20,40 +22,52 @@ required_columns = {
     "revenue_naira",
     "cost_naira",
 }
+NUMERIC_COLUMNS = [
+    "area_hectares",
+    "yield_kg_per_hectare",
+    "revenue_naira",
+    "cost_naira",
+]
 
 
-def main():
-    df = pd.read_csv(DATA_FILE)
+def load_data(file_path=DATA_FILE):
+    """Load the farm dataset and validate its required fields."""
+    df = pd.read_csv(file_path)
 
-    missing = required_columns - set(df.columns)
+    missing = REQUIRED_COLUMNS - set(df.columns)
     if missing:
         raise ValueError(f"Dataset is missing required columns: {sorted(missing)}")
 
-    if (df["revenue_naira"] <= 0).any():
+    for column in NUMERIC_COLUMNS:
+        df[column] = pd.to_numeric(df[column], errors="raise")
+
+    if df[["area_hectares", "yield_kg_per_hectare"]].lt(0).any().any():
+        raise ValueError("Farm area and yield cannot be negative.")
+
+    if df[["revenue_naira", "cost_naira"]].lt(0).any().any():
+        raise ValueError("Revenue and cost cannot be negative.")
+
+    if df["revenue_naira"].eq(0).any():
         raise ValueError("Revenue must be greater than zero to calculate profit margin.")
 
-    df["total_output_kg"] = (
-        df["area_hectares"] * df["yield_kg_per_hectare"]
+    if df.empty:
+        raise ValueError("The dataset contains no farm records.")
+
+    return df
+
+
+def analyse_farms(df):
+    """Return farm-level results and a crop-level descriptive summary."""
+    results = df.copy()
+    results["total_output_kg"] = (
+        results["area_hectares"] * results["yield_kg_per_hectare"]
     )
-    df["profit_naira"] = df["revenue_naira"] - df["cost_naira"]
-    df["profit_margin_pct"] = (
-        df["profit_naira"] / df["revenue_naira"] * 100
+    results["profit_naira"] = results["revenue_naira"] - results["cost_naira"]
+    results["profit_margin_pct"] = (
+        results["profit_naira"] / results["revenue_naira"] * 100
     )
 
-    print("\nFARM-LEVEL RESULTS")
-    print(
-        df[
-            [
-                "farm_id",
-                "crop",
-                "total_output_kg",
-                "profit_naira",
-                "profit_margin_pct",
-            ]
-        ].round(2).to_string(index=False)
-    )
-
-    summary = df.groupby("crop").agg(
+    summary = results.groupby("crop").agg(
         farms=("farm_id", "count"),
         average_revenue_naira=("revenue_naira", "mean"),
         average_cost_naira=("cost_naira", "mean"),
@@ -61,6 +75,23 @@ def main():
         average_yield_kg_per_hectare=("yield_kg_per_hectare", "mean"),
         average_profit_margin_pct=("profit_margin_pct", "mean"),
     ).round(2)
+
+    return results, summary
+
+
+def main():
+    df = load_data()
+    results, summary = analyse_farms(df)
+
+    print("\nFARM-LEVEL RESULTS")
+    columns = [
+        "farm_id",
+        "crop",
+        "total_output_kg",
+        "profit_naira",
+        "profit_margin_pct",
+    ]
+    print(results[columns].round(2).to_string(index=False))
 
     print("\nCROP-LEVEL SUMMARY")
     print(summary.to_string())
