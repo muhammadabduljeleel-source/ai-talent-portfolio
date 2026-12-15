@@ -1,0 +1,2 @@
+# Required only for Project 02: Agricultural Data Analysis
+pandas>=2.0
