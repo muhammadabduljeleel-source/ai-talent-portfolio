@@ -1,0 +1,11 @@
+farm_id,crop,area_hectares,yield_kg_per_hectare,revenue_naira,cost_naira
+Farm A,Maize,2.0,3200,180000,95000
+Farm B,Maize,1.5,2800,150000,82000
+Farm C,Cassava,2.5,14000,260000,155000
+Farm D,Cassava,1.8,12500,205000,121000
+Farm E,Rice,2.0,3600,240000,150000
+Farm F,Rice,1.2,3100,155000,98000
+Farm G,Maize,3.0,3500,260000,145000
+Farm H,Cassava,2.2,13200,235000,138000
+Farm I,Rice,1.7,3400,205000,128000
+Farm J,Maize,1.1,3000,118000,76000
